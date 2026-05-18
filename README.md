@@ -22,16 +22,33 @@ Thanks to the built-in **zero-config auto-compilation**, installing using any sh
 | **Zsh** (Zinit) | `zinit load armaldio/fish-git-spice` |
 | **Bash** (Basher) | `basher install armaldio/fish-git-spice` |
 
-*For manual setups, run `make install` to compile globally, then source `conf.d/*.fish`, `git-spice-status.plugin.zsh`, or `bash/*.bash` in your shell startup files.*
+*For manual setups (or if you already have the Go compiler and want a global install), run `make install` to compile globally and copy the binary to `$HOME/go/bin`.*
+
+### 📦 Installing Pre-compiled Binaries (No Go Compiler Required)
+
+If you do not have a Go compiler installed, you can install the pre-compiled binary instantly for your OS and architecture using a single `curl` command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/armaldio/fish-git-spice/main/install.sh | bash
+```
+
+The script will automatically detect your OS/architecture, download the latest matching binary from GitHub Releases, make it executable, and move it to your `$PATH` (installing to `/usr/local/bin` or `~/.local/bin` depending on permissions).
+
+Once installed, simply load the shell plugin using any of the package managers below. The scripts will automatically detect your pre-compiled binary in the `$PATH` and work instantly!
 
 ### 2. Configure Your Prompt
 
 Add the status hook to your active shell prompt:
 
-* **Fish**: Append `(git_spice_status)` inside your `fish_prompt` function:
+* **Fish**: Append `(git_spice_status)` inside your existing `fish_prompt` function. For example, a standard prompt integrating stack status alongside your working directory looks like:
   ```fish
+  # ~/.config/fish/functions/fish_prompt.fish
   function fish_prompt
-      echo -n (git_spice_status)
+      set_color cyan
+      echo -n (prompt_pwd)       # Show current working directory
+      set_color normal
+      echo -n (git_spice_status) # Show git-spice status (silently skipped if untracked)
+      echo -n " > "              # Prompt indicator
   end
   ```
 * **Zsh**: Enable prompt expansion and place `$GIT_SPICE_STATUS` in `PROMPT`/`PS1`:

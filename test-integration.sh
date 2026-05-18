@@ -8,8 +8,9 @@ export EDITOR=true
 
 echo "=== Starting Integration Test ==="
 
-# Define temporary repo directory
-REPO_DIR="/run/media/armaldio/SSD/Projects/fish-git-spice/temp-test-repo"
+# Resolve current script directory dynamically
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="${SCRIPT_DIR}/temp-test-repo"
 rm -rf "$REPO_DIR"
 mkdir -p "$REPO_DIR"
 cd "$REPO_DIR"
