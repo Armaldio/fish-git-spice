@@ -101,9 +101,37 @@ If you are modifying this plugin or testing it locally, use the following tools:
 
 ---
 
+## 🚀 Starship Prompt Integration
+
+If you use [Starship](https://starship.rs/), you can integrate the stack status directly into your prompt as a custom module!
+
+### 1. Define the Custom Command
+Add the custom module definition to the bottom of your `~/.config/starship.toml`:
+```toml
+[custom.git_spice]
+command = "git-spice-status"
+when = "true" # The binary is extremely fast (<2ms) and handles its own checks natively
+format = "[$output]($style) "
+style = "bold red"
+```
+
+### 2. Include in your Prompt Format
+Ensure you insert `${custom.git_spice}` directly after `$git_branch` in your global `format` list at the top of your `starship.toml`:
+```toml
+format = """
+$directory\
+$git_branch\
+${custom.git_spice}\
+$git_status\
+$character
+"""
+```
+
+---
+
 ## 🛠️ Advanced: Raw JSON API
 
-For custom prompts (e.g. [Starship](https://starship.rs/)), you can query the raw stack metrics directly in JSON format:
+For custom prompts or scripting languages, you can query the raw computed metrics directly in JSON format:
 ```bash
 git-spice-status --json
 ```

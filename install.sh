@@ -17,9 +17,24 @@ case "$ARCH" in
   *)              echo "❌ Unsupported architecture: $ARCH" >&2; exit 1 ;;
 esac
 
-# Binary asset name and GitHub latest release redirect URL
+# Allow specifying a version via argument or environment variable (default: latest)
+VERSION="${1:-${VERSION:-latest}}"
+
+# Binary asset name
 BINARY_NAME="git-spice-status-${OS}-${ARCH}"
-DOWNLOAD_URL="https://github.com/armaldio/fish-git-spice/releases/latest/download/${BINARY_NAME}"
+
+# Formulate download URL based on version tag
+if [ "$VERSION" = "latest" ]; then
+  DOWNLOAD_URL="https://github.com/armaldio/fish-git-spice/releases/latest/download/${BINARY_NAME}"
+  DISPLAY_VERSION="latest release"
+else
+  # Ensure version tag starts with 'v' if they provided numbers (e.g. 1.0.0 -> v1.0.0)
+  if [[ "$VERSION" =~ ^[0-9] ]]; then
+    VERSION="v$VERSION"
+  fi
+  DOWNLOAD_URL="https://github.com/armaldio/fish-git-spice/releases/download/${VERSION}/${BINARY_NAME}"
+  DISPLAY_VERSION="${VERSION}"
+fi
 
 # Determine target installation directory
 if [ -w "/usr/local/bin" ]; then
@@ -31,7 +46,7 @@ fi
 
 echo "🌶️  Installing git-spice-status..."
 echo "🖥️  Detected OS: $OS, Architecture: $ARCH"
-echo "📥 Downloading from latest release..."
+echo "📥 Downloading version: $DISPLAY_VERSION..."
 
 # Download binary
 TMP_BIN="/tmp/git-spice-status"
