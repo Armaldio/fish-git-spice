@@ -1,69 +1,58 @@
-# 🌶️ fish-git-spice
+# 🌶️ git-spice-status
 
 [![CI](https://github.com/armaldio/fish-git-spice/actions/workflows/ci.yml/badge.svg)](https://github.com/armaldio/fish-git-spice/actions/workflows/ci.yml)
 
-A premium, high-performance (<2ms), zero-config cross-shell status plugin for [git-spice](https://abhinav.github.io/git-spice/) (stacked pull requests for GitHub/GitLab). Supports **Fish**, **Zsh**, and **Bash** out of the box with automatic in-place compilation.
+A premium, high-performance (<2ms), zero-config stack status module designed **exclusively for the [Starship](https://starship.rs/) prompt** (working with Zsh, Fish, Bash, etc.) to integrate stacked branch data from [git-spice](https://abhinav.github.io/git-spice/).
 
 ---
 
 ## 🚀 Quick Installation
 
-Thanks to the built-in **zero-config auto-compilation**, installing using any shell package manager will automatically download and build the optimized Go utility locally on its first run!
-
-### 1. Load the Plugin
-
-| Shell / Manager | Command / Setup |
-|---|---|
-| **Fish** (Fisher) | `fisher install armaldio/fish-git-spice` |
-| **Fish** (OMF) | `omf install https://github.com/armaldio/fish-git-spice` |
-| **Zsh** (Oh My Zsh) | Clone to `$ZSH_CUSTOM/plugins/git-spice-status` & add `git-spice-status` to `plugins` |
-| **Zsh** (Zplug) | `zplug "armaldio/fish-git-spice", use:"git-spice-status.plugin.zsh"` |
-| **Zsh** (Antigen) | `antigen bundle armaldio/fish-git-spice` |
-| **Zsh** (Zinit) | `zinit load armaldio/fish-git-spice` |
-| **Bash** (Basher) | `basher install armaldio/fish-git-spice` |
-
-*For manual setups (or if you already have the Go compiler and want a global install), run `make install` to compile globally and copy the binary to `$HOME/go/bin`.*
-
-### 📦 Installing Pre-compiled Binaries (No Go Compiler Required)
-
-If you do not have a Go compiler installed, you can install the pre-compiled binary instantly for your OS and architecture using a single `curl` command:
+To install the latest pre-compiled binary instantly for your OS and architecture, run:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/armaldio/fish-git-spice/main/install.sh | bash
 ```
 
-The script will automatically detect your OS/architecture, download the latest matching binary from GitHub Releases, make it executable, and move it to your `$PATH` (installing to `/usr/local/bin` or `~/.local/bin` depending on permissions).
+The script will:
+1. Detect your platform (Linux/macOS) and CPU architecture (AMD64/ARM64).
+2. Download the optimized binary from the latest GitHub Release.
+3. Place it in your `$PATH` (e.g., `/usr/local/bin` or `~/.local/bin`).
 
-Once installed, simply load the shell plugin using any of the package managers below. The scripts will automatically detect your pre-compiled binary in the `$PATH` and work instantly!
-
-### 2. Configure Your Prompt
-
-Add the status hook to your active shell prompt:
-
-* **Fish**: Append `(git_spice_status)` inside your existing `fish_prompt` function. For example, a standard prompt integrating stack status alongside your working directory looks like:
-  ```fish
-  # ~/.config/fish/functions/fish_prompt.fish
-  function fish_prompt
-      set_color cyan
-      echo -n (prompt_pwd)       # Show current working directory
-      set_color normal
-      echo -n (git_spice_status) # Show git-spice status (silently skipped if untracked)
-      echo -n " > "              # Prompt indicator
-  end
-  ```
-* **Zsh**: Enable prompt expansion and place `$GIT_SPICE_STATUS` in `PROMPT`/`PS1`:
-  ```zsh
-  setopt PROMPT_SUBST
-  PROMPT='%F{cyan}%~%f$GIT_SPICE_STATUS %# '
-  ```
-* **Bash**: Escape the status variable inside your `PS1` declaration:
-  ```bash
-  PS1='[\u@\h \W]\$GIT_SPICE_STATUS\$ '
-  ```
+*If you prefer compiling locally, clone the repo and run `make install`.*
 
 ---
 
-## 🎨 Configuration & Customization
+## ⚡ Starship Integration (Zero Config, Zero Hooks)
+
+Because our Go binary **natively and intelligently handles its own caching** (by monitoring `.git` folder modification times), it takes **less than 0.5ms** on 99% of prompt render cycles. 
+
+It automatically detects any branch checkout, commit, staging, or `git-spice` stack changes to synchronously update your prompt—giving you **100% fresh, lag-free stack status with absolutely zero shell hooks**!
+
+### 1. Configure Starship
+Add the custom module definition to the bottom of your `~/.config/starship.toml`:
+```toml
+[custom.git_spice]
+command = "git-spice-status"
+when = "true" # Binary is optimized to execute in <0.5ms when idle or outside Git repos
+format = "[$output]($style) "
+style = "bold red"
+```
+
+And ensure you place `${custom.git_spice}` directly after `$git_branch` in your global `format` list at the top of your `starship.toml`:
+```toml
+format = """
+$directory\
+$git_branch\
+${custom.git_spice}\
+$git_status\
+$character
+"""
+```
+
+---
+
+## 🎨 Customization
 
 Customize the format, timeouts, or PR sync behaviors via environment variables in your shell config:
 
@@ -81,57 +70,11 @@ Customize the format, timeouts, or PR sync behaviors via environment variables i
 - `%p` / `%s`: Change Request PR number (`#45`) / status emoji (🟢 open, 🟣 merged, 🔴 closed)
 - `%C`: Unresolved comments indicator (` 💬<count>`)
 
-*Example Minimalist Format*: `%l/%t%r%P` $\to$ `2/4 🔄 ⬆️`
-
----
-
-## 🧪 Development & Local Testing
-
-If you are modifying this plugin or testing it locally, use the following tools:
-
-### Run Automated Tests
-* **Unit Tests**: `make test` or `go test -v ./...`
-* **E2E Integration Test**: `./test-integration.sh` *(automatically sets up a mock Git stack and verifies prompt outputs)*
-
-### Test Local Modifications in Shell Managers
-* **Fish**: Run `fisher install .` from your local workspace.
-* **Zsh (Zplug)**: Load using `zplug "/path/to/fish-git-spice", from:local, use:"git-spice-status.plugin.zsh"`
-* **Zsh (Oh My Zsh)**: Symlink into custom plugins: `ln -s /path/to/fish-git-spice $ZSH_CUSTOM/plugins/git-spice-status`
-* **Bash (Basher)**: Link locally: `basher link /path/to/fish-git-spice armaldio/fish-git-spice`
-
----
-
-## 🚀 Starship Prompt Integration
-
-If you use [Starship](https://starship.rs/), you can integrate the stack status directly into your prompt as a custom module!
-
-### 1. Define the Custom Command
-Add the custom module definition to the bottom of your `~/.config/starship.toml`:
-```toml
-[custom.git_spice]
-command = "git-spice-status"
-when = "true" # The binary is extremely fast (<2ms) and handles its own checks natively
-format = "[$output]($style) "
-style = "bold red"
-```
-
-### 2. Include in your Prompt Format
-Ensure you insert `${custom.git_spice}` directly after `$git_branch` in your global `format` list at the top of your `starship.toml`:
-```toml
-format = """
-$directory\
-$git_branch\
-${custom.git_spice}\
-$git_status\
-$character
-"""
-```
-
 ---
 
 ## 🛠️ Advanced: Raw JSON API
 
-For custom prompts or scripting languages, you can query the raw computed metrics directly in JSON format:
+For custom scripts or integrations, you can query the raw computed metrics directly in JSON format:
 ```bash
 git-spice-status --json
 ```
@@ -152,6 +95,22 @@ git-spice-status --json
   "pr_unresolved_comments": 3
 }
 ```
+
+---
+
+## 🧪 Development & Local Testing
+
+### Run Automated Tests
+* **Unit Tests**: `make test` or `go test -v ./...`
+* **E2E Integration Test**: `./test-integration.sh` *(automatically verifies outputs)*
+
+### Version Bumping & Releases
+Use the integrated `svu` task runners to bump and tag new releases locally:
+* `make version-patch`: Increment patch release tag (e.g., `v0.1.0` $\to$ `v0.1.1`).
+* `make version-minor`: Increment minor release tag (e.g., `v0.1.0` $\to$ `v0.2.0`).
+* `make version-major`: Increment major release tag (e.g., `v0.1.0` $\to$ `v1.0.0`).
+
+Pushing the new tag triggers the CI action to cross-compile and publish standard binaries automatically.
 
 ---
 

@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -91,11 +93,144 @@ func main() {
 
 	flag.Parse()
 
+	// Locate local Git directory (supporting normal repos, worktrees, and submodules)
+	gitDir := findGitDir()
+	if gitDir == "" {
+		// Not inside a Git repository. Exit silently.
+		return
+	}
+
+	repoHash := getRepoHash(gitDir)
+	cachePath := filepath.Join(os.TempDir(), fmt.Sprintf("git-spice-status-%s.json", repoHash))
+
+	// Get maximum modified time across critical Git and git-spice files
+	gitMTime := getGitMaxMTime(gitDir)
+
+	// Enforce a 30-second Cache TTL to pick up background IDE fetches or external changes
+	cacheTTL := 30 * time.Second
+
+	// Check if cached metrics are valid (newer than git changes AND fresh within TTL)
+	if cacheFi, err := os.Stat(cachePath); err == nil && cacheFi.ModTime().After(gitMTime) && time.Since(cacheFi.ModTime()) < cacheTTL {
+		if cacheContent, err := os.ReadFile(cachePath); err == nil {
+			var cachedMetrics Metrics
+			if err := json.Unmarshal(cacheContent, &cachedMetrics); err == nil {
+				// Cache hit!
+				if !cachedMetrics.Tracked {
+					return
+				}
+				if *jsonFlag {
+					outputJSON(&cachedMetrics)
+				} else {
+					fmt.Print(formatOutput(*formatFlag, &cachedMetrics))
+				}
+				return
+			}
+		}
+	}
+
+	// Cache miss! Execute full git-spice status process
+	metrics := runFullProcess(crStatus, crComments, timeoutMs)
+	if metrics != nil {
+		// Write calculated metrics to the fast cache
+		if cacheBytes, err := json.Marshal(metrics); err == nil {
+			_ = os.WriteFile(cachePath, cacheBytes, 0644)
+		}
+
+		if !metrics.Tracked {
+			return
+		}
+		if *jsonFlag {
+			outputJSON(metrics)
+		} else {
+			fmt.Print(formatOutput(*formatFlag, metrics))
+		}
+	}
+}
+
+// findGitDir traverses up the folder tree to locate the standard .git directory or file pointers.
+func findGitDir() string {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for {
+		gitPath := filepath.Join(cwd, ".git")
+		fi, err := os.Stat(gitPath)
+		if err == nil {
+			if fi.IsDir() {
+				return gitPath
+			}
+			// Read gitdir pointer for worktrees or submodules
+			content, err := os.ReadFile(gitPath)
+			if err == nil {
+				line := string(content)
+				if strings.HasPrefix(line, "gitdir: ") {
+					realPath := strings.TrimSpace(strings.TrimPrefix(line, "gitdir: "))
+					if !filepath.IsAbs(realPath) {
+						realPath = filepath.Join(cwd, realPath)
+					}
+					return realPath
+				}
+			}
+		}
+		parent := filepath.Dir(cwd)
+		if parent == cwd {
+			break
+		}
+		cwd = parent
+	}
+	return ""
+}
+
+// getRepoHash generates a unique FNV-1a hash for the current repository directory.
+func getRepoHash(gitDir string) string {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(gitDir))
+	return fmt.Sprintf("%x", h.Sum64())
+}
+
+// getGitMaxMTime scans critical files inside the .git directory to locate the latest modified timestamp.
+func getGitMaxMTime(gitDir string) time.Time {
+	var maxTime time.Time
+
+	// Files that reflect branch checkouts, configuration, or stack updates
+	filesToCheck := []string{
+		filepath.Join(gitDir, "HEAD"),
+		filepath.Join(gitDir, "index"),
+		filepath.Join(gitDir, "config"),
+		filepath.Join(gitDir, "packed-refs"),
+		filepath.Join(gitDir, "FETCH_HEAD"),
+		filepath.Join(gitDir, "ORIG_HEAD"),
+	}
+
+	for _, f := range filesToCheck {
+		if fi, err := os.Stat(f); err == nil {
+			if fi.ModTime().After(maxTime) {
+				maxTime = fi.ModTime()
+			}
+		}
+	}
+
+	// Scan local branch heads directory for new commits
+	refsDir := filepath.Join(gitDir, "refs", "heads")
+	_ = filepath.Walk(refsDir, func(path string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			if info.ModTime().After(maxTime) {
+				maxTime = info.ModTime()
+			}
+		}
+		return nil
+	})
+
+	return maxTime
+}
+
+// runFullProcess executes the real git-spice process to fetch and process status metrics.
+func runFullProcess(crStatus *bool, crComments *bool, timeoutMs *int) *Metrics {
 	// Locate and build the command to execute
 	cmdName, baseArgs := findGitSpiceCmd()
 	if cmdName == "" {
-		// git-spice is not installed. Exit silently.
-		return
+		return &Metrics{InRepository: true, Tracked: false}
 	}
 
 	// Prepare arguments with flags to optimize performance
@@ -112,28 +247,16 @@ func main() {
 
 	err := cmd.Run()
 	if err != nil {
-		// Not inside a git repository, or command failed. Exit silently.
-		return
+		return &Metrics{InRepository: true, Tracked: false}
 	}
 
 	// Parse JSON objects, one per line
 	branches, err := parseJSONLines(&stdout)
 	if err != nil || len(branches) == 0 {
-		// Error parsing or empty output (e.g. no tracked branches). Exit silently.
-		return
+		return &Metrics{InRepository: true, Tracked: false}
 	}
 
-	metrics := computeMetrics(branches)
-	if !metrics.Tracked {
-		// On a non-tracked branch or trunk. Exit silently unless explicitly requested.
-		return
-	}
-
-	if *jsonFlag {
-		outputJSON(metrics)
-	} else {
-		fmt.Print(formatOutput(*formatFlag, metrics))
-	}
+	return computeMetrics(branches)
 }
 
 // findGitSpiceCmd tries to locate 'git-spice' or 'git spice' and returns command and base arguments.
