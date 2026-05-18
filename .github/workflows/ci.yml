@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: true
+
+      - name: Run unit tests
+        run: |
+          go test -v -race ./...
+
+      - name: Compile status binary
+        run: |
+          make build
+          mkdir -p $HOME/go/bin
+          cp git-spice-status $HOME/go/bin/
+
+      - name: Install git-spice CLI
+        run: |
+          go install go.abhg.dev/gs@latest
+          ln -s $HOME/go/bin/gs $HOME/go/bin/git-spice
+
+      - name: Run end-to-end integration tests
+        run: |
+          export PATH="$HOME/go/bin:$PATH"
+          chmod +x ./test-integration.sh
+          ./test-integration.sh
