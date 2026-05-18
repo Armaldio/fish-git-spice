@@ -40,28 +40,10 @@ fi
 
 # Find binary path helper
 _git_spice_status_find_bin() {
-    local bin="$ZSH_GIT_SPICE_PLUGIN_DIR/bin/git-spice-status"
-    if [[ -f "$bin" ]]; then
-        echo "$bin"
-        return
-    fi
-
-    # Try auto-compiling if Go is installed
-    if command -v go >/dev/null 2>&1 && [[ -f "$ZSH_GIT_SPICE_PLUGIN_DIR/main.go" ]]; then
-        echo "[git-spice-status] Compiling helper binary..." >&2
-        mkdir -p "$ZSH_GIT_SPICE_PLUGIN_DIR/bin"
-        go build -o "$bin" "$ZSH_GIT_SPICE_PLUGIN_DIR/main.go" >&2
-        if [[ -f "$bin" ]]; then
-            echo "$bin"
-            return
-        fi
-    fi
-
-    # Fallbacks
     if command -v git-spice-status >/dev/null 2>&1; then
         echo "git-spice-status"
-    elif [[ -f "$HOME/go/bin/git-spice-status" ]]; then
-        echo "$HOME/go/bin/git-spice-status"
+    elif [[ -f "$ZSH_GIT_SPICE_PLUGIN_DIR/bin/git-spice-status" ]]; then
+        echo "$ZSH_GIT_SPICE_PLUGIN_DIR/bin/git-spice-status"
     fi
 }
 
